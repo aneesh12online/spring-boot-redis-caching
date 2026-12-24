@@ -1,0 +1,18 @@
+groups:
+  - name: bookshelf-cache
+    rules:
+      - alert: CacheHitRatioLow
+        expr: |
+          sum by (cache) (rate(cache_gets_total{result="hit"}[10m]))
+            / sum by (cache) (rate(cache_gets_total{result=~"hit|miss"}[10m])) < 0.7
+          and sum by (cache) (rate(cache_gets_total[10m])) > 1
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "Hit ratio of cache {{ $labels.cache }} is below 70%"
+      - alert: RedisErrors
+        expr: sum(rate(lettuce_seconds_count{error!="none"}[5m])) > 0.1
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Redis commands from {{ $labels.application }} are failing"

@@ -1,0 +1,71 @@
+# One Redis for a cache. Losing the pod means a cold cache, not lost data.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redis-config
+data:
+  redis.conf: |
+    maxmemory 384mb
+    maxmemory-policy allkeys-lfu
+    save ""
+    appendonly no
+    aclfile /etc/redis-acl/users.acl
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: redis }
+  template:
+    metadata:
+      labels: { app: redis }
+    spec:
+      containers:
+        - name: redis
+          image: redis:8
+          args: ["redis-server", "/etc/redis/redis.conf"]
+          ports:
+            - containerPort: 6379
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 512Mi }        # maxmemory plus room for buffers and fragmentation
+          readinessProbe:
+            tcpSocket: { port: 6379 }
+            periodSeconds: 5
+          volumeMounts:
+            - { name: config, mountPath: /etc/redis }
+            - { name: acl, mountPath: /etc/redis-acl, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: redis-config }
+        - name: acl
+          secret: { secretName: redis-acl }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector: { app: redis }
+  ports:
+    - port: 6379
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-only-from-bookshelf
+spec:
+  podSelector:
+    matchLabels: { app: redis }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: bookshelf }
+      ports:
+        - port: 6379

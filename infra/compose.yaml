@@ -1,0 +1,19 @@
+# docker compose up -d redis            Redis 8 on port 6379
+# docker compose --profile valkey up -d valkey   Valkey 9 on port 6380
+services:
+  redis:
+    image: redis:8
+    command: ["redis-server", "/etc/redis/redis-cache.conf"]
+    ports: ["6379:6379"]
+    volumes:
+      - ./redis-cache.conf:/etc/redis/redis-cache.conf:ro
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+
+  valkey:
+    image: valkey/valkey:9
+    profiles: ["valkey"]
+    ports: ["6380:6379"]

@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bookshelf
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: bookshelf }
+  template:
+    metadata:
+      labels: { app: bookshelf }
+    spec:
+      containers:
+        - name: bookshelf
+          image: registry.example.com/bookshelf:1.0.0
+          env:
+            - { name: SPRING_PROFILES_ACTIVE, value: redis }
+            - { name: REDIS_HOST, value: redis }
+            - { name: SPRING_DATA_REDIS_USERNAME, value: bookshelf }
+            - name: SPRING_DATA_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: redis-app, key: password }
+            # The ACL user may only touch keys with this prefix.
+            - { name: SPRING_CACHE_REDIS_KEY_PREFIX, value: "bookshelf:" }
+            # Readiness must not depend on Redis: the application can work without its cache.
+            - { name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED, value: "true" }
+            - { name: MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE, value: readinessState }
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+          resources:
+            requests: { cpu: 500m, memory: 512Mi }
+            limits: { memory: 512Mi }

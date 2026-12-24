@@ -1,0 +1,3 @@
+user default off
+user bookshelf on >change-me-app ~bookshelf:* &bookshelf:* +@read +@write +@connection +@transaction +@scripting +@pubsub -@dangerous +info
+user metrics on >change-me-metrics +info +ping +slowlog|get +latency|latest
